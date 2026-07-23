@@ -1,0 +1,103 @@
+{
+  "name": "bc-quick-deploy",
+  "displayName": "BC Quick Deploy",
+  "description": "Increment, build, synchronize translations, rebuild, and deploy Business Central apps.",
+  "version": "0.2.0",
+  "publisher": "cit-services",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onCommand:bcQuickDeploy.build",
+    "onCommand:bcQuickDeploy.patch",
+    "onCommand:bcQuickDeploy.minor",
+    "onCommand:bcQuickDeploy.major"
+  ],
+  "main": "./dist/extension.js",
+  "extensionDependencies": [
+    "ms-dynamics-smb.al",
+    "rvanbekkum.xliff-sync"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "bcQuickDeploy.build",
+        "title": "Build",
+        "category": "BC Quick Deploy"
+      },
+      {
+        "command": "bcQuickDeploy.patch",
+        "title": "Patch",
+        "category": "BC Quick Deploy"
+      },
+      {
+        "command": "bcQuickDeploy.minor",
+        "title": "Minor",
+        "category": "BC Quick Deploy"
+      },
+      {
+        "command": "bcQuickDeploy.major",
+        "title": "Major",
+        "category": "BC Quick Deploy"
+      }
+    ],
+    "configuration": {
+      "title": "BC Quick Deploy",
+      "properties": {
+        "bcQuickDeploy.clientId": {
+          "type": "string",
+          "default": "",
+          "scope": "window",
+          "description": "Application (client) ID of the Microsoft Entra public-client app used for interactive Business Central API authentication."
+        },
+        "bcQuickDeploy.deploymentTimeoutSeconds": {
+          "type": "number",
+          "default": 600,
+          "minimum": 30,
+          "scope": "window",
+          "description": "Maximum time to wait for Business Central to report the final extension deployment status."
+        },
+        "bcQuickDeploy.buildTimeoutSeconds": {
+          "type": "number",
+          "default": 180,
+          "minimum": 30,
+          "scope": "window",
+          "description": "Maximum time to wait for the AL extension to complete one package build."
+        },
+        "bcQuickDeploy.xliffTimeoutSeconds": {
+          "type": "number",
+          "default": 120,
+          "minimum": 30,
+          "scope": "window",
+          "description": "Maximum time to wait for XLIFF Sync to save the selected translation file."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "lint": "eslint src test",
+    "build": "esbuild src/extension.ts --bundle --platform=node --format=cjs --main-fields=module,main --external:vscode --outfile=dist/extension.js --sourcemap",
+    "smoke": "node scripts/smoke-bundle.cjs",
+    "compile-tests": "tsc -p tsconfig.test.json",
+    "test": "npm run compile-tests && node --test out-test/test/*.test.js",
+    "package": "npm run check && npm run lint && npm test && npm run build && npm run smoke && vsce package --no-dependencies --allow-missing-repository"
+  },
+  "dependencies": {
+    "jsonc-parser": "^3.3.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.31.0",
+    "@types/node": "^22.15.30",
+    "@types/vscode": "^1.100.0",
+    "@vscode/vsce": "^3.6.0",
+    "esbuild": "^0.25.6",
+    "eslint": "^9.31.0",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.36.0"
+  }
+}

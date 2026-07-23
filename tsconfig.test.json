@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "out-test",
+    "rootDir": ".",
+    "sourceMap": true
+  },
+  "include": [
+    "src/versioning.ts",
+    "src/deployConfig.ts",
+    "src/alCommandResult.ts",
+    "src/bcApiClient.ts",
+    "src/errors.ts",
+    "test/**/*.ts"
+  ]
+}
