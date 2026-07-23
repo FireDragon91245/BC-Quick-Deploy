@@ -2,21 +2,24 @@
   "name": "bc-quick-deploy",
   "displayName": "BC Quick Deploy",
   "description": "Increment, build, synchronize translations, rebuild, and deploy Business Central apps.",
-  "version": "0.2.0",
-  "publisher": "cit-services",
+  "version": "0.0.1",
+  "publisher": "FireDragon91245",
   "license": "MIT",
+  "homepage": "https://github.com/FireDragon91245/BC-Quick-Deploy",
+  "bugs": {
+    "url": "https://github.com/FireDragon91245/BC-Quick-Deploy/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/FireDragon91245/BC-Quick-Deploy.git"
+  },
   "engines": {
     "vscode": "^1.100.0"
   },
   "categories": [
     "Other"
   ],
-  "activationEvents": [
-    "onCommand:bcQuickDeploy.build",
-    "onCommand:bcQuickDeploy.patch",
-    "onCommand:bcQuickDeploy.minor",
-    "onCommand:bcQuickDeploy.major"
-  ],
+  "activationEvents": [],
   "main": "./dist/extension.js",
   "extensionDependencies": [
     "ms-dynamics-smb.al",
