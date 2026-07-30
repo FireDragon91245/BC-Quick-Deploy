@@ -76,7 +76,7 @@
           "default": 120,
           "minimum": 30,
           "scope": "window",
-          "description": "Maximum time to wait for XLIFF Sync to save the selected translation file."
+          "description": "Maximum time to wait for XLIFF Sync to save the selected translation file and for that file to become available to the final AL build."
         }
       }
     }

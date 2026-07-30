@@ -12,6 +12,7 @@
     "src/alCommandResult.ts",
     "src/bcApiClient.ts",
     "src/errors.ts",
+    "src/fileReadiness.ts",
     "test/**/*.ts"
   ]
 }

@@ -104,7 +104,9 @@ The BC Quick Deploy progress notification is cancellable. Build completion is de
 AL command result, compiler diagnostics, and the generated package. If the AL language server stops
 responding entirely, `bcQuickDeploy.buildTimeoutSeconds` stops the wait instead of leaving the
 workflow running forever. `bcQuickDeploy.xliffTimeoutSeconds` controls the corresponding XLIFF wait.
-Cancellation is propagated to Business Central HTTP requests and deployment monitoring.
+After XLIFF Sync saves the selected translation file, BC Quick Deploy also waits until the file has
+stable read/write access before starting the final build. Cancellation is propagated to Business
+Central HTTP requests and deployment monitoring.
 
 The extension treats command return values and HTTP outcomes as authoritative. A failed AL command
 cannot be accepted merely because an old package exists, unsupported schema modes are rejected, and

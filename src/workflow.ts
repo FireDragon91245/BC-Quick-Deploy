@@ -38,7 +38,7 @@ export class QuickDeployWorkflow {
 
   public async run(kind: IncrementKind): Promise<void> {
     if (this.running) {
-      await vscode.window.showWarningMessage("BC Quick Deploy is already running.");
+      void vscode.window.showWarningMessage("BC Quick Deploy is already running.");
       return;
     }
 
@@ -55,7 +55,7 @@ export class QuickDeployWorkflow {
           this.execute(kind, state, progress, cancellationToken)
       );
 
-      await vscode.window.showInformationMessage(
+      void vscode.window.showInformationMessage(
         `${result.appName} ${result.version} deployed to ${result.environment} / ${result.company}.`
       );
     } catch (error) {
@@ -195,7 +195,7 @@ export class QuickDeployWorkflow {
         `RollbackError: ${normalizedRollbackError.message}. Original error: ${error.message}`
       );
       this.output.show(true);
-      await vscode.window.showErrorMessage(
+      void vscode.window.showErrorMessage(
         `BC Quick Deploy failed: ${error.message} ` +
           `Additionally, app.json rollback failed: ${normalizedRollbackError.message}`
       );
@@ -203,7 +203,7 @@ export class QuickDeployWorkflow {
     }
 
     if (error instanceof UserCancelledError) {
-      await vscode.window.showInformationMessage(
+      void vscode.window.showInformationMessage(
         `BC Quick Deploy cancelled.${describeRollback(rollbackResult)}`
       );
       return;
@@ -216,14 +216,14 @@ export class QuickDeployWorkflow {
 
     this.output.show(true);
     if (error instanceof IndeterminateDeploymentError) {
-      await vscode.window.showWarningMessage(
+      void vscode.window.showWarningMessage(
         `BC Quick Deploy could not determine the deployment result: ` +
           `${error.message}${rollbackDescription}`
       );
       return;
     }
 
-    await vscode.window.showErrorMessage(
+    void vscode.window.showErrorMessage(
       `BC Quick Deploy failed: ${error.message}${rollbackDescription}`
     );
   }
