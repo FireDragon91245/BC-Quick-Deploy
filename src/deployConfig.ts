@@ -2,17 +2,19 @@ import { parse, type ParseError, printParseErrorCode } from "jsonc-parser";
 
 export interface DeploymentConfiguration {
   name: string;
-  tenant: string;
+  environmentType: "Sandbox" | "Production";
   environmentName: string;
-  startupCompany: string;
-  environmentType?: string;
-  schemaUpdateMode?: string;
+  tenant: string;
+  schemaUpdateMode: "Synchronize" | "ForceSync";
 }
 
-interface DeployFile {
-  version?: unknown;
-  configurations?: unknown;
-}
+const CONFIGURATION_PROPERTIES: ReadonlyArray<keyof DeploymentConfiguration> = [
+  "name",
+  "environmentType",
+  "environmentName",
+  "tenant",
+  "schemaUpdateMode"
+];
 
 export function parseDeployFile(text: string): DeploymentConfiguration[] {
   const errors: ParseError[] = [];
@@ -27,36 +29,22 @@ export function parseDeployFile(text: string): DeploymentConfiguration[] {
     throw new Error(".vscode/deploy.json must contain a JSON object.");
   }
 
-  const deployFile = parsed as DeployFile;
-  if (!Array.isArray(deployFile.configurations) || deployFile.configurations.length === 0) {
+  const configurations = parsed.configurations;
+  if (!Array.isArray(configurations) || configurations.length === 0) {
     throw new Error(".vscode/deploy.json must contain at least one configuration.");
   }
 
-  return deployFile.configurations.map((value, index) => parseConfiguration(value, index));
+  return configurations.map((value, index) => parseConfiguration(value, index));
 }
 
-export function toAutomationSchemaSyncMode(schemaUpdateMode: string | undefined): "Add" | "Force Sync" {
-  switch (schemaUpdateMode?.toLocaleLowerCase()) {
-    case undefined:
-    case "synchronize":
-    case "add":
-      return "Add";
-    case "forcesync":
-    case "force sync":
-      return "Force Sync";
-    case "recreate":
-      throw new Error(
-        'schemaUpdateMode "Recreate" is not supported by the Business Central SaaS Automation API.'
-      );
-    default:
-      throw new Error(
-        `Unsupported schemaUpdateMode "${schemaUpdateMode}". Use "Synchronize" or "ForceSync".`
-      );
-  }
+export function toAutomationSchemaSyncMode(
+  schemaUpdateMode: DeploymentConfiguration["schemaUpdateMode"]
+): "Add" | "Force Sync" {
+  return schemaUpdateMode === "ForceSync" ? "Force Sync" : "Add";
 }
 
 export function deploymentLabel(configuration: DeploymentConfiguration): string {
-  return `${configuration.environmentName} — ${configuration.startupCompany}`;
+  return configuration.environmentName;
 }
 
 export function deploymentDescription(configuration: DeploymentConfiguration): string {
@@ -68,36 +56,53 @@ function parseConfiguration(value: unknown, index: number): DeploymentConfigurat
     throw new Error(`deploy.json configuration ${index + 1} must be an object.`);
   }
 
-  const environmentType = optionalString(value, "environmentType");
-  if (environmentType?.toLowerCase() === "onprem") {
-    throw new Error(`deploy.json configuration "${displayName(value, index)}" is on-premises; BC Quick Deploy supports SaaS only.`);
+  const unknownProperties = Object.keys(value).filter(
+    (property) => !(CONFIGURATION_PROPERTIES as readonly string[]).includes(property)
+  );
+  if (unknownProperties.length > 0) {
+    throw new Error(
+      `deploy.json configuration ${index + 1} has unsupported properties: ` +
+        `${unknownProperties.map((property) => `"${property}"`).join(", ")}. ` +
+        `Allowed: ${CONFIGURATION_PROPERTIES.map((property) => `"${property}"`).join(", ")}.`
+    );
+  }
+
+  const environmentType = requiredString(value, "environmentType", index);
+  if (environmentType !== "Sandbox" && environmentType !== "Production") {
+    throw new Error(
+      `deploy.json configuration ${index + 1} has unsupported environmentType "${environmentType}". ` +
+        'Use "Sandbox" or "Production"; BC Quick Deploy supports SaaS only.'
+    );
+  }
+
+  const schemaUpdateMode = requiredString(value, "schemaUpdateMode", index);
+  if (schemaUpdateMode === "Recreate") {
+    throw new Error(
+      'schemaUpdateMode "Recreate" is not supported by the Business Central SaaS Automation API.'
+    );
+  }
+  if (schemaUpdateMode !== "Synchronize" && schemaUpdateMode !== "ForceSync") {
+    throw new Error(
+      `deploy.json configuration ${index + 1} has unsupported schemaUpdateMode "${schemaUpdateMode}". ` +
+        'Use "Synchronize" or "ForceSync".'
+    );
   }
 
   return {
-    name: optionalString(value, "name") ?? `Configuration ${index + 1}`,
-    tenant: requiredString(value, "tenant", index),
-    environmentName: requiredString(value, "environmentName", index),
-    startupCompany: requiredString(value, "startupCompany", index),
+    name: requiredString(value, "name", index),
     environmentType,
-    schemaUpdateMode: optionalString(value, "schemaUpdateMode")
+    environmentName: requiredString(value, "environmentName", index),
+    tenant: requiredString(value, "tenant", index),
+    schemaUpdateMode
   };
 }
 
 function requiredString(record: Record<string, unknown>, property: string, index: number): string {
-  const value = optionalString(record, property);
-  if (!value) {
+  const value = record[property];
+  if (typeof value !== "string" || value.trim().length === 0) {
     throw new Error(`deploy.json configuration ${index + 1} requires a non-empty "${property}" property.`);
   }
-  return value;
-}
-
-function optionalString(record: Record<string, unknown>, property: string): string | undefined {
-  const value = record[property];
-  return typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined;
-}
-
-function displayName(record: Record<string, unknown>, index: number): string {
-  return optionalString(record, "name") ?? `${index + 1}`;
+  return value.trim();
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -57,42 +57,40 @@ ms-appx-web://Microsoft.AAD.BrokerPlugin/3b77b565-6489-42a7-ba4f-6e31d062aefc
 
 ## deploy.json
 
-Create `.vscode/deploy.json` in the AL project. It accepts JSON with comments and trailing commas and uses the same configuration shape as `launch.json`.
+Create `.vscode/deploy.json` in the AL project. It accepts JSON with comments and trailing commas.
 
 ```jsonc
 {
-  "version": "0.2.0",
   "configurations": [
     {
-      "name": "Dev-1",
-      "request": "launch",
-      "type": "al",
+      "name": "Dev",
       "environmentType": "Sandbox",
       "environmentName": "Dev",
       "tenant": "00000000-0000-0000-0000-000000000000",
-      "startupCompany": "Test Lager",
       "schemaUpdateMode": "ForceSync"
     },
     {
       "name": "Dev-2",
-      "request": "launch",
-      "type": "al",
       "environmentType": "Sandbox",
       "environmentName": "Dev-2",
       "tenant": "00000000-0000-0000-0000-000000000000",
-      "startupCompany": "Test Lager",
       "schemaUpdateMode": "Synchronize"
     }
-  ],
-  "compounds": []
+  ]
 }
 ```
 
+Each configuration requires exactly these five properties; any other property is rejected.
+
+| Property | Values |
+| --- | --- |
+| `name` | Display name in the target picker |
+| `environmentType` | `Sandbox` or `Production` |
+| `environmentName` | Business Central environment name |
+| `tenant` | Entra tenant ID |
+| `schemaUpdateMode` | `Synchronize` (Automation API `Add`) or `ForceSync` (Automation API `Force Sync`) |
+
 One configuration is selected automatically. Multiple configurations produce a target picker.
-
-`ForceSync` maps to Automation API `Force Sync`; `Synchronize` and an omitted mode map to `Add`. `Recreate` is rejected.
-
-Debugger and browser fields are accepted for launch-file compatibility but are ignored during API deployment.
 
 ## Failure behavior
 

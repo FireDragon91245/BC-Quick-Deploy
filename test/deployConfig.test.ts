@@ -2,44 +2,69 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { parseDeployFile, toAutomationSchemaSyncMode } from "../src/deployConfig";
 
-test("parses launch-compatible JSONC deployment configurations", () => {
+const validConfiguration = {
+  name: "Referenz",
+  environmentType: "Sandbox",
+  environmentName: "Referenz",
+  tenant: "tenant-id",
+  schemaUpdateMode: "ForceSync"
+};
+
+function deployFile(configuration: Record<string, unknown>): string {
+  return JSON.stringify({ configurations: [configuration] });
+}
+
+test("parses JSONC deployment configurations", () => {
   const configurations = parseDeployFile(`{
-    "version": "0.2.0",
+    // comment
     "configurations": [
       {
-        "name": "Dev",
+        "name": "Referenz",
         "environmentType": "Sandbox",
-        "environmentName": "Dev-2",
+        "environmentName": "Referenz",
         "tenant": "tenant-id",
-        "startupCompany": "Test Lager",
         "schemaUpdateMode": "ForceSync",
       },
     ],
   }`);
 
-  assert.equal(configurations.length, 1);
-  assert.equal(configurations[0]?.environmentName, "Dev-2");
-  assert.equal(toAutomationSchemaSyncMode(configurations[0]?.schemaUpdateMode), "Force Sync");
+  assert.deepEqual(configurations, [validConfiguration]);
+  assert.equal(toAutomationSchemaSyncMode(configurations[0]!.schemaUpdateMode), "Force Sync");
+});
+
+test("requires all five properties", () => {
+  for (const property of Object.keys(validConfiguration)) {
+    const configuration: Record<string, unknown> = { ...validConfiguration };
+    delete configuration[property];
+    assert.throws(
+      () => parseDeployFile(deployFile(configuration)),
+      new RegExp(`requires a non-empty "${property}"`)
+    );
+  }
+});
+
+test("rejects unsupported properties", () => {
+  assert.throws(
+    () => parseDeployFile(deployFile({ ...validConfiguration, startupCompany: "CRONUS" })),
+    /unsupported properties: "startupCompany"/
+  );
 });
 
 test("rejects on-premises configurations", () => {
   assert.throws(
-    () =>
-      parseDeployFile(`{
-        "configurations": [{
-          "environmentType": "OnPrem",
-          "environmentName": "BC",
-          "tenant": "tenant-id",
-          "startupCompany": "CRONUS"
-        }]
-      }`),
+    () => parseDeployFile(deployFile({ ...validConfiguration, environmentType: "OnPrem" })),
     /supports SaaS only/
   );
 });
 
-test("maps safe synchronization to Add and rejects Recreate", () => {
+test("maps Synchronize to Add and rejects Recreate", () => {
   assert.equal(toAutomationSchemaSyncMode("Synchronize"), "Add");
-  assert.equal(toAutomationSchemaSyncMode(undefined), "Add");
-  assert.throws(() => toAutomationSchemaSyncMode("Recreate"), /not supported/);
-  assert.throws(() => toAutomationSchemaSyncMode("Unknown"), /Unsupported schemaUpdateMode/);
+  assert.throws(
+    () => parseDeployFile(deployFile({ ...validConfiguration, schemaUpdateMode: "Recreate" })),
+    /not supported/
+  );
+  assert.throws(
+    () => parseDeployFile(deployFile({ ...validConfiguration, schemaUpdateMode: "Unknown" })),
+    /unsupported schemaUpdateMode/
+  );
 });

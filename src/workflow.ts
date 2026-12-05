@@ -99,7 +99,7 @@ export class QuickDeployWorkflow {
         deployment.environmentName,
         abortController.signal
       );
-      const company = apiClient.resolveCompany(companies, deployment.startupCompany);
+      const company = apiClient.selectCompany(companies);
 
       progress.report({ message: "Incrementing app.json version..." });
       const appJsonBytes = await vscode.workspace.fs.readFile(project.appJson);

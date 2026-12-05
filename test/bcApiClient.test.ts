@@ -7,15 +7,15 @@ import {
   UserCancelledError
 } from "../src/errors";
 
-test("resolves a company by name or display name", () => {
+test("selects the first company of the environment", () => {
   const client = new BusinessCentralApiClient("token", async () => new Response());
   const companies = [
     { id: "1", name: "CRONUS", displayName: "CRONUS AG" },
     { id: "2", name: "TEST", displayName: "Test Lager" }
   ];
 
-  assert.equal(client.resolveCompany(companies, "test lager").id, "2");
-  assert.throws(() => client.resolveCompany(companies, "missing"), /was not found/);
+  assert.equal(client.selectCompany(companies).id, "1");
+  assert.throws(() => client.selectCompany([]), /has no companies/);
 });
 
 test("uploads and monitors an extension in the documented order", async () => {

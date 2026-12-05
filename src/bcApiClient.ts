@@ -141,20 +141,13 @@ export class BusinessCentralApiClient {
     return this.waitForDeployment(automationBase, manifest, existingOperationIds, options);
   }
 
-  public resolveCompany(companies: Company[], requestedCompany: string): Company {
-    const normalized = requestedCompany.toLocaleLowerCase();
-    const matches = companies.filter(
-      (company) =>
-        company.name.toLocaleLowerCase() === normalized ||
-        company.displayName.toLocaleLowerCase() === normalized
-    );
-    if (matches.length === 0) {
-      throw new Error(`Company "${requestedCompany}" was not found in the selected Business Central environment.`);
+  public selectCompany(companies: Company[]): Company {
+    // App deployment is environment-wide; any company works as the Automation API entry point.
+    const first = companies[0];
+    if (!first) {
+      throw new Error("The selected Business Central environment has no companies.");
     }
-    if (matches.length > 1) {
-      throw new Error(`Company "${requestedCompany}" is ambiguous in the selected Business Central environment.`);
-    }
-    return matches[0] as Company;
+    return first;
   }
 
   private async waitForDeployment(
