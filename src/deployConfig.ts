@@ -5,6 +5,7 @@ export interface DeploymentConfiguration {
   environmentType: "Sandbox" | "Production";
   environmentName: string;
   tenant: string;
+  clientID: string;
   schemaUpdateMode: "Synchronize" | "ForceSync";
 }
 
@@ -13,6 +14,7 @@ const CONFIGURATION_PROPERTIES: ReadonlyArray<keyof DeploymentConfiguration> = [
   "environmentType",
   "environmentName",
   "tenant",
+  "clientID",
   "schemaUpdateMode"
 ];
 
@@ -93,6 +95,7 @@ function parseConfiguration(value: unknown, index: number): DeploymentConfigurat
     environmentType,
     environmentName: requiredString(value, "environmentName", index),
     tenant: requiredString(value, "tenant", index),
+    clientID: requiredString(value, "clientID", index),
     schemaUpdateMode
   };
 }

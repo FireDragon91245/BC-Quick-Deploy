@@ -89,6 +89,7 @@ export class QuickDeployWorkflow {
       progress.report({ message: "Signing in to Business Central..." });
       const accessToken = await new AuthService().getAccessToken(
         deployment.tenant,
+        deployment.clientID,
         cancellationToken
       );
       this.throwIfCancelled(cancellationToken);

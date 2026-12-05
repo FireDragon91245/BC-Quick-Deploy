@@ -51,12 +51,6 @@
     "configuration": {
       "title": "BC Quick Deploy",
       "properties": {
-        "bcQuickDeploy.clientId": {
-          "type": "string",
-          "default": "",
-          "scope": "window",
-          "description": "Application (client) ID of the Microsoft Entra public-client app used for interactive Business Central API authentication."
-        },
         "bcQuickDeploy.deploymentTimeoutSeconds": {
           "type": "number",
           "default": 600,

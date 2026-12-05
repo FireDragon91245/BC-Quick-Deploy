@@ -7,6 +7,7 @@ const validConfiguration = {
   environmentType: "Sandbox",
   environmentName: "Referenz",
   tenant: "tenant-id",
+  clientID: "client-id",
   schemaUpdateMode: "ForceSync"
 };
 
@@ -23,6 +24,7 @@ test("parses JSONC deployment configurations", () => {
         "environmentType": "Sandbox",
         "environmentName": "Referenz",
         "tenant": "tenant-id",
+        "clientID": "client-id",
         "schemaUpdateMode": "ForceSync",
       },
     ],
@@ -32,7 +34,7 @@ test("parses JSONC deployment configurations", () => {
   assert.equal(toAutomationSchemaSyncMode(configurations[0]!.schemaUpdateMode), "Force Sync");
 });
 
-test("requires all five properties", () => {
+test("requires all six properties", () => {
   for (const property of Object.keys(validConfiguration)) {
     const configuration: Record<string, unknown> = { ...validConfiguration };
     delete configuration[property];

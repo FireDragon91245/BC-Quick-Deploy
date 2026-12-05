@@ -4,15 +4,9 @@ import { UserCancelledError } from "./errors";
 export class AuthService {
   public async getAccessToken(
     tenant: string,
+    clientId: string,
     cancellationToken: vscode.CancellationToken
   ): Promise<string> {
-    const clientId = vscode.workspace.getConfiguration("bcQuickDeploy").get<string>("clientId")?.trim();
-    if (!clientId) {
-      throw new Error(
-        'Set "bcQuickDeploy.clientId" to the Application (client) ID of an Entra public-client app before deploying.'
-      );
-    }
-
     try {
       const session = await waitForAuthentication(
         vscode.authentication.getSession(

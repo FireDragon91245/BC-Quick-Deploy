@@ -41,7 +41,7 @@ Create a public-client app registration in the target tenant:
    - `ms-appx-web://Microsoft.AAD.BrokerPlugin/<application-client-id>`
 3. Enable public client flows if required by the tenant policy.
 4. Grant consent.
-5. Set VS Code setting `bcQuickDeploy.clientId` to the Application (client) ID.
+5. Put the Application (client) ID into the `clientID` property of each matching `deploy.json` configuration.
 
 BC Quick Deploy uses VS Code's built-in Microsoft authentication provider. The callback is always
 one of the two fixed URIs above; it does not use a random localhost port. On Windows, VS Code normally
@@ -67,6 +67,7 @@ Create `.vscode/deploy.json` in the AL project. It accepts JSON with comments an
       "environmentType": "Sandbox",
       "environmentName": "Dev",
       "tenant": "00000000-0000-0000-0000-000000000000",
+      "clientID": "00000000-0000-0000-0000-000000000000",
       "schemaUpdateMode": "ForceSync"
     },
     {
@@ -74,13 +75,14 @@ Create `.vscode/deploy.json` in the AL project. It accepts JSON with comments an
       "environmentType": "Sandbox",
       "environmentName": "Dev-2",
       "tenant": "00000000-0000-0000-0000-000000000000",
+      "clientID": "00000000-0000-0000-0000-000000000000",
       "schemaUpdateMode": "Synchronize"
     }
   ]
 }
 ```
 
-Each configuration requires exactly these five properties; any other property is rejected.
+Each configuration requires exactly these six properties; any other property is rejected.
 
 | Property | Values |
 | --- | --- |
@@ -88,6 +90,7 @@ Each configuration requires exactly these five properties; any other property is
 | `environmentType` | `Sandbox` or `Production` |
 | `environmentName` | Business Central environment name |
 | `tenant` | Entra tenant ID |
+| `clientID` | Application (client) ID of the Entra public-client app used to sign in to this target |
 | `schemaUpdateMode` | `Synchronize` (Automation API `Add`) or `ForceSync` (Automation API `Force Sync`) |
 
 One configuration is selected automatically. Multiple configurations produce a target picker.
