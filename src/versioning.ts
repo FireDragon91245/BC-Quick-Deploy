@@ -3,6 +3,7 @@ import { applyEdits, modify, parse, type ParseError, printParseErrorCode } from 
 export type IncrementKind = "build" | "patch" | "minor" | "major";
 
 export interface AppManifest {
+  id: string;
   name: string;
   publisher: string;
   version: string;
@@ -56,23 +57,30 @@ export function incrementVersion(version: string, kind: IncrementKind): string {
   return `${major}.${minor}.${patch}.${build}`;
 }
 
+export function compareVersions(left: string, right: string): number {
+  const leftParts = parseVersionParts(left);
+  const rightParts = parseVersionParts(right);
+  for (let index = 0; index < Math.max(leftParts.length, rightParts.length); index += 1) {
+    const difference = (leftParts[index] ?? 0) - (rightParts[index] ?? 0);
+    if (difference !== 0) {
+      return Math.sign(difference);
+    }
+  }
+  return 0;
+}
+
+export function readAppManifest(text: string): AppManifest {
+  const parsed = parseManifestObject(text);
+  return {
+    id: requireString(parsed, "id"),
+    name: requireString(parsed, "name"),
+    publisher: requireString(parsed, "publisher"),
+    version: requireString(parsed, "version")
+  };
+}
+
 export function updateAppManifest(text: string, kind: IncrementKind): VersionUpdate {
-  const errors: ParseError[] = [];
-  const parsed: unknown = parse(text, errors, { allowTrailingComma: true });
-  if (errors.length > 0) {
-    const firstError = errors[0] as ParseError;
-    throw new Error(
-      `Cannot parse app.json: ${printParseErrorCode(firstError.error)} at offset ${firstError.offset}.`
-    );
-  }
-
-  if (!isRecord(parsed)) {
-    throw new Error("app.json must contain a JSON object.");
-  }
-
-  const name = requireString(parsed, "name");
-  const publisher = requireString(parsed, "publisher");
-  const originalVersion = requireString(parsed, "version");
+  const { id, name, publisher, version: originalVersion } = readAppManifest(text);
   const newVersion = incrementVersion(originalVersion, kind);
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
   const insertSpaces = !/^\t+/m.test(text);
@@ -89,8 +97,31 @@ export function updateAppManifest(text: string, kind: IncrementKind): VersionUpd
     updatedText: applyEdits(text, edits),
     originalVersion,
     newVersion,
-    manifest: { name, publisher, version: newVersion }
+    manifest: { id, name, publisher, version: newVersion }
   };
+}
+
+function parseManifestObject(text: string): Record<string, unknown> {
+  const errors: ParseError[] = [];
+  const parsed: unknown = parse(text, errors, { allowTrailingComma: true });
+  if (errors.length > 0) {
+    const firstError = errors[0] as ParseError;
+    throw new Error(
+      `Cannot parse app.json: ${printParseErrorCode(firstError.error)} at offset ${firstError.offset}.`
+    );
+  }
+  if (!isRecord(parsed)) {
+    throw new Error("app.json must contain a JSON object.");
+  }
+  return parsed;
+}
+
+function parseVersionParts(version: string): number[] {
+  const parts = version.trim().split(".").map((part) => Number(part));
+  if (parts.length === 0 || parts.some((part) => !Number.isSafeInteger(part) || part < 0)) {
+    throw new Error(`"${version}" is not a valid version number.`);
+  }
+  return parts;
 }
 
 function detectIndentSize(text: string): number {

@@ -3,7 +3,7 @@ import {
   IndeterminateDeploymentError,
   UserCancelledError
 } from "./errors";
-import type { AppManifest } from "./versioning";
+import { compareVersions, type AppManifest } from "./versioning";
 
 export interface Company {
   id: string;
@@ -30,11 +30,31 @@ interface ExtensionDeploymentStatus {
   startedOn: string;
 }
 
-export interface DeploymentTarget {
+export interface AutomationTarget {
   tenant: string;
   environmentName: string;
   companyId: string;
+}
+
+export interface DeploymentTarget extends AutomationTarget {
   schemaSyncMode: "Add" | "Force Sync";
+}
+
+export interface InstalledApp {
+  version: string;
+  packageId: string;
+  publishedAs?: string;
+}
+
+interface AutomationExtension {
+  id: string;
+  packageId: string;
+  versionMajor: number;
+  versionMinor: number;
+  versionBuild: number;
+  versionRevision: number;
+  isInstalled: boolean;
+  publishedAs?: string;
 }
 
 export interface DeploymentResult {
@@ -91,9 +111,7 @@ export class BusinessCentralApiClient {
     if (packageBytes.byteLength === 0) {
       throw new Error("The generated .app package is empty.");
     }
-    const automationBase =
-      `${this.environmentBase(target.tenant, target.environmentName)}` +
-      `/api/microsoft/automation/v2.0/companies(${target.companyId})`;
+    const automationBase = this.automationBase(target);
     const existingStatuses = await this.getDeploymentStatuses(automationBase, options.signal);
     const existingOperationIds = new Set(existingStatuses.map((status) => status.operationID));
     const extensionUpload = await this.requestJson<ExtensionUpload>(`${automationBase}/extensionUpload`, {
@@ -139,6 +157,43 @@ export class BusinessCentralApiClient {
     }
 
     return this.waitForDeployment(automationBase, manifest, existingOperationIds, options);
+  }
+
+  /** Returns the installed version of the app, or `undefined` when the app is not installed. */
+  public async getInstalledApp(
+    target: AutomationTarget,
+    appId: string,
+    signal?: AbortSignal
+  ): Promise<InstalledApp | undefined> {
+    throwIfCancelled(signal, false);
+    const response = await this.requestJson<ODataCollection<unknown>>(
+      `${this.automationBase(target)}/extensions`,
+      { method: "GET", signal }
+    );
+    if (!Array.isArray(response.value)) {
+      throw new Error("Business Central returned an invalid extensions response.");
+    }
+
+    const normalizedAppId = normalizeGuid(appId);
+    const installed: InstalledApp[] = [];
+    for (const value of response.value) {
+      if (!isRecord(value) || typeof value.id !== "string" || normalizeGuid(value.id) !== normalizedAppId) {
+        continue;
+      }
+      if (!isAutomationExtension(value)) {
+        throw new Error("Business Central returned an extension with missing or invalid version fields.");
+      }
+      if (value.isInstalled) {
+        installed.push({
+          version: [value.versionMajor, value.versionMinor, value.versionBuild, value.versionRevision].join("."),
+          packageId: value.packageId,
+          publishedAs: value.publishedAs?.trim()
+        });
+      }
+    }
+
+    // Only one version of an app can be installed; prefer the highest one if the API ever reports more.
+    return installed.sort((left, right) => compareVersions(right.version, left.version))[0];
   }
 
   public selectCompany(companies: Company[]): Company {
@@ -238,6 +293,13 @@ export class BusinessCentralApiClient {
       status.name.toLocaleLowerCase() === manifest.name.toLocaleLowerCase() &&
       status.publisher.toLocaleLowerCase() === manifest.publisher.toLocaleLowerCase() &&
       status.appVersion === manifest.version
+    );
+  }
+
+  private automationBase(target: AutomationTarget): string {
+    return (
+      `${this.environmentBase(target.tenant, target.environmentName)}` +
+      `/api/microsoft/automation/v2.0/companies(${target.companyId})`
     );
   }
 
@@ -371,6 +433,22 @@ function isCompany(value: unknown): value is Company {
     typeof value.name === "string" &&
     typeof value.displayName === "string"
   );
+}
+
+function isAutomationExtension(value: Record<string, unknown>): value is Record<string, unknown> & AutomationExtension {
+  return (
+    typeof value.id === "string" &&
+    typeof value.packageId === "string" &&
+    typeof value.isInstalled === "boolean" &&
+    [value.versionMajor, value.versionMinor, value.versionBuild, value.versionRevision].every(
+      (part) => typeof part === "number" && Number.isSafeInteger(part) && part >= 0
+    ) &&
+    (value.publishedAs === undefined || typeof value.publishedAs === "string")
+  );
+}
+
+function normalizeGuid(value: string): string {
+  return value.trim().replace(/^\{|\}$/g, "").toLocaleLowerCase();
 }
 
 function isExtensionDeploymentStatus(value: unknown): value is ExtensionDeploymentStatus {

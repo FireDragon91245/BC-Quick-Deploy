@@ -1,7 +1,7 @@
 {
   "name": "bc-quick-deploy",
   "displayName": "BC Quick Deploy",
-  "description": "Increment, build, synchronize translations, rebuild, and deploy Business Central apps.",
+  "description": "Increment, build, synchronize translations, rebuild, and deploy Business Central apps to one or many targets.",
   "version": "0.0.4",
   "publisher": "FireDragon91245",
   "license": "MIT",
@@ -19,7 +19,11 @@
   "categories": [
     "Other"
   ],
-  "activationEvents": [],
+  "activationEvents": [
+    "workspaceContains:.vscode/deploy.json",
+    "onLanguage:json",
+    "onLanguage:jsonc"
+  ],
   "main": "./dist/extension.js",
   "extensionDependencies": [
     "ms-dynamics-smb.al",
@@ -46,6 +50,92 @@
         "command": "bcQuickDeploy.major",
         "title": "Major",
         "category": "BC Quick Deploy"
+      },
+      {
+        "command": "bcQuickDeploy.buildMulti",
+        "title": "Build (Multi)",
+        "category": "BC Quick Deploy"
+      },
+      {
+        "command": "bcQuickDeploy.patchMulti",
+        "title": "Patch (Multi)",
+        "category": "BC Quick Deploy"
+      },
+      {
+        "command": "bcQuickDeploy.minorMulti",
+        "title": "Minor (Multi)",
+        "category": "BC Quick Deploy"
+      },
+      {
+        "command": "bcQuickDeploy.majorMulti",
+        "title": "Major (Multi)",
+        "category": "BC Quick Deploy"
+      },
+      {
+        "command": "bcQuickDeploy.buildAll",
+        "title": "Build (All)",
+        "category": "BC Quick Deploy"
+      },
+      {
+        "command": "bcQuickDeploy.patchAll",
+        "title": "Patch (All)",
+        "category": "BC Quick Deploy"
+      },
+      {
+        "command": "bcQuickDeploy.minorAll",
+        "title": "Minor (All)",
+        "category": "BC Quick Deploy"
+      },
+      {
+        "command": "bcQuickDeploy.majorAll",
+        "title": "Major (All)",
+        "category": "BC Quick Deploy"
+      },
+      {
+        "command": "bcQuickDeploy.selectAccount",
+        "title": "Select Microsoft Account for Tenant",
+        "category": "BC Quick Deploy"
+      },
+      {
+        "command": "bcQuickDeploy.refreshTargetInfo",
+        "title": "Refresh Installed Version",
+        "category": "BC Quick Deploy"
+      },
+      {
+        "command": "bcQuickDeploy.signIn",
+        "title": "Sign In to Deploy Target",
+        "category": "BC Quick Deploy"
+      },
+      {
+        "command": "bcQuickDeploy.showOutput",
+        "title": "Show Log",
+        "category": "BC Quick Deploy"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "bcQuickDeploy.refreshTargetInfo",
+          "when": "false"
+        },
+        {
+          "command": "bcQuickDeploy.signIn",
+          "when": "false"
+        }
+      ]
+    },
+    "languages": [
+      {
+        "id": "jsonc",
+        "filenamePatterns": [
+          "**/.vscode/deploy.json"
+        ]
+      }
+    ],
+    "jsonValidation": [
+      {
+        "fileMatch": "**/.vscode/deploy.json",
+        "url": "./schemas/deploy.schema.json"
       }
     ],
     "configuration": {

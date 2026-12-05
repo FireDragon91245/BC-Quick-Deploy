@@ -50,6 +50,14 @@ export class BuildService {
     return this.waitForPackage(folder, manifest, cancellationToken);
   }
 
+  /** Finds the already built package of the manifest's current version, if any. */
+  public findExistingPackage(
+    folder: vscode.WorkspaceFolder,
+    manifest: AppManifest
+  ): Promise<vscode.Uri | undefined> {
+    return this.findPackage(folder, manifest);
+  }
+
   private async ensureCommandAvailable(): Promise<void> {
     const commands = await vscode.commands.getCommands(true);
     if (!commands.includes("al.package")) {

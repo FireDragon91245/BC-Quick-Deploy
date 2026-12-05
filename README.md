@@ -13,14 +13,44 @@ For `1.0.0.119`:
 | `BC Quick Deploy: Minor` | `1.1.0.0` |
 | `BC Quick Deploy: Major` | `2.0.0.0` |
 
+Every increment exists in three variants:
+
+| Variant | Targets |
+| --- | --- |
+| `Patch` | One target (picked automatically when `deploy.json` has only one) |
+| `Patch (Multi)` | Several targets, chosen in a multi-select picker |
+| `Patch (All)` | Every target in `deploy.json` |
+
 Every command performs the same workflow:
 
-1. Increment `app.json`.
-2. Run the AL extension's normal `Ctrl+Shift+B` build (`al.package`).
-3. Run `xliffSync.synchronizeFile`.
-4. Build again.
-5. Upload and install the generated `.app` through the Business Central Automation API.
-6. Wait for the deployment status.
+1. Sign in once per tenant (see [Microsoft accounts](#microsoft-accounts)).
+2. Check the installed version on every selected target in parallel. Targets that cannot be reached or
+   already have the new (or a newer) version are listed, and you decide whether to continue without them.
+3. Increment `app.json`.
+4. Run the AL extension's normal `Ctrl+Shift+B` build (`al.package`).
+5. Run `xliffSync.synchronizeFile`.
+6. Build again.
+7. Upload and install the generated `.app` on all targets in parallel through the Business Central
+   Automation API and wait for each deployment status. A failing target never stops the others.
+
+The progress notification shows one live line for all targets, for example
+`1.0.1.0 → ✓ Dev · ↻ Test (InProgress) · ✗ Prod`, and a final summary with links to the log and the
+per-target results.
+
+## Deploy targets in the editor
+
+Every configuration in `.vscode/deploy.json` is shown as a deploy target:
+
+- A green **▶** in the gutter deploys the already built package of the current `app.json` version to
+  that target, without building. Afterwards the gutter shows whether the deployment passed or failed,
+  and failures are shown inline at the target.
+- A CodeLens above the target shows the installed version (compared with `app.json`) and the Microsoft
+  account used for its tenant. Click the version to refresh it and the account to change it.
+
+The targets also appear in the Test Explorer under **BC Quick Deploy**, where every deployment
+(including the ones started from commands) is recorded in Test Results. To prevent accidental mass
+deployments, "Run All Tests" and running a whole project are refused; deploy to every target with a
+`… (All)` command instead.
 
 ## Requirements
 
@@ -54,6 +84,13 @@ For example, client ID `3b77b565-6489-42a7-ba4f-6e31d062aefc` requires:
 ```text
 ms-appx-web://Microsoft.AAD.BrokerPlugin/3b77b565-6489-42a7-ba4f-6e31d062aefc
 ```
+
+## Microsoft accounts
+
+Each tenant can need a different Microsoft account. The first time a tenant is used, BC Quick Deploy
+asks which signed-in account to use (or lets you sign in with another one) and remembers that choice
+for the tenant. All targets of the same tenant share its account. Change it via the account CodeLens or
+`BC Quick Deploy: Select Microsoft Account for Tenant`.
 
 ## deploy.json
 
@@ -97,7 +134,7 @@ One configuration is selected automatically. Multiple configurations produce a t
 
 ## Failure behavior
 
-The original `app.json` version is restored after a confirmed build, synchronization, authentication, or deployment failure. If Business Central accepted the upload but the final remote state cannot be determined, the version is kept to avoid deploying the same version twice.
+The original `app.json` version is restored after a confirmed build, synchronization, authentication, or deployment failure. With several targets it is restored only when no target received the new version. If Business Central accepted the upload but the final remote state cannot be determined on any target, the version is kept to avoid deploying the same version twice.
 
 Detailed non-secret diagnostics are written to the **BC Quick Deploy** output channel.
 

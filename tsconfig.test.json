@@ -9,6 +9,7 @@
   "include": [
     "src/versioning.ts",
     "src/deployConfig.ts",
+    "src/deployReport.ts",
     "src/alCommandResult.ts",
     "src/bcApiClient.ts",
     "src/errors.ts",

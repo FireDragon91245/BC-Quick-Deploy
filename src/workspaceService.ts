@@ -1,12 +1,8 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
-import {
-  deploymentDescription,
-  deploymentLabel,
-  parseDeployFile,
-  type DeploymentConfiguration
-} from "./deployConfig";
+import { parseDeployFile, type DeploymentConfiguration } from "./deployConfig";
 import { UserCancelledError } from "./errors";
+import { readAppManifest, type AppManifest } from "./versioning";
 
 export interface ProjectContext {
   folder: vscode.WorkspaceFolder;
@@ -14,23 +10,30 @@ export interface ProjectContext {
   deployJson: vscode.Uri;
 }
 
+export function projectForFolder(folder: vscode.WorkspaceFolder): ProjectContext {
+  return {
+    folder,
+    appJson: vscode.Uri.joinPath(folder.uri, "app.json"),
+    deployJson: vscode.Uri.joinPath(folder.uri, ".vscode", "deploy.json")
+  };
+}
+
 export class WorkspaceService {
+  public async findProjects(): Promise<ProjectContext[]> {
+    const eligible: ProjectContext[] = [];
+    for (const folder of vscode.workspace.workspaceFolders ?? []) {
+      const project = projectForFolder(folder);
+      if (await exists(project.appJson)) {
+        eligible.push(project);
+      }
+    }
+    return eligible;
+  }
+
   public async selectProject(
     cancellationToken?: vscode.CancellationToken
   ): Promise<ProjectContext> {
-    const folders = vscode.workspace.workspaceFolders ?? [];
-    const eligible: ProjectContext[] = [];
-    for (const folder of folders) {
-      const appJson = vscode.Uri.joinPath(folder.uri, "app.json");
-      if (await exists(appJson)) {
-        eligible.push({
-          folder,
-          appJson,
-          deployJson: vscode.Uri.joinPath(folder.uri, ".vscode", "deploy.json")
-        });
-      }
-    }
-
+    const eligible = await this.findProjects();
     if (eligible.length === 0) {
       throw new Error("No workspace folder containing app.json is open.");
     }
@@ -61,13 +64,15 @@ export class WorkspaceService {
     return selected.project;
   }
 
-  public async selectDeployment(
-    project: ProjectContext,
-    cancellationToken?: vscode.CancellationToken
-  ): Promise<DeploymentConfiguration> {
-    let bytes: Uint8Array;
+  /** Reads app.json from disk, which is what the AL build packages. */
+  public async readManifest(project: ProjectContext): Promise<AppManifest> {
+    return readAppManifest(Buffer.from(await vscode.workspace.fs.readFile(project.appJson)).toString("utf8"));
+  }
+
+  public async readDeployConfigurations(project: ProjectContext): Promise<DeploymentConfiguration[]> {
+    let text: string;
     try {
-      bytes = await vscode.workspace.fs.readFile(project.deployJson);
+      text = await readText(project.deployJson);
     } catch (error) {
       if (isFileNotFound(error)) {
         throw new Error(`Deployment configuration not found: ${project.deployJson.fsPath}`);
@@ -76,29 +81,22 @@ export class WorkspaceService {
         `Cannot read deployment configuration ${project.deployJson.fsPath}: ${errorMessage(error)}`
       );
     }
-
-    const configurations = parseDeployFile(Buffer.from(bytes).toString("utf8"));
-    if (configurations.length === 1) {
-      return configurations[0] as DeploymentConfiguration;
-    }
-
-    const selected = await vscode.window.showQuickPick(
-      configurations.map((configuration) => ({
-        label: deploymentLabel(configuration),
-        description: deploymentDescription(configuration),
-        configuration
-      })),
-      { placeHolder: "Select the Business Central deployment target" },
-      cancellationToken
-    );
-    if (!selected) {
-      throw new UserCancelledError();
-    }
-    return selected.configuration;
+    return parseDeployFile(text);
   }
 }
 
-async function exists(uri: vscode.Uri): Promise<boolean> {
+/** Reads a file, preferring the (possibly unsaved) editor contents when it is open. */
+export async function readText(uri: vscode.Uri): Promise<string> {
+  const document = vscode.workspace.textDocuments.find(
+    (candidate) => candidate.uri.toString() === uri.toString()
+  );
+  if (document) {
+    return document.getText();
+  }
+  return Buffer.from(await vscode.workspace.fs.readFile(uri)).toString("utf8");
+}
+
+export async function exists(uri: vscode.Uri): Promise<boolean> {
   try {
     await vscode.workspace.fs.stat(uri);
     return true;
@@ -118,7 +116,7 @@ function isWithinFolder(uri: vscode.Uri, folder: vscode.WorkspaceFolder): boolea
   return relativePath === "" || (!relativePath.startsWith("..") && !path.isAbsolute(relativePath));
 }
 
-function isFileNotFound(error: unknown): boolean {
+export function isFileNotFound(error: unknown): boolean {
   return error instanceof vscode.FileSystemError && error.code === "FileNotFound";
 }
 

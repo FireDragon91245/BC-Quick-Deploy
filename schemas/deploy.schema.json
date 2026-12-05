@@ -1,0 +1,60 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "BC Quick Deploy targets",
+  "description": "Deploy targets for BC Quick Deploy. Validation errors are reported by the BC Quick Deploy extension; this schema provides completion and documentation.",
+  "type": "object",
+  "allowTrailingCommas": true,
+  "properties": {
+    "configurations": {
+      "type": "array",
+      "markdownDescription": "The Business Central SaaS deploy targets. Every target requires exactly `name`, `environmentType`, `environmentName`, `tenant`, `clientID` and `schemaUpdateMode`.",
+      "items": {
+        "type": "object",
+        "defaultSnippets": [
+          {
+            "label": "New deploy target",
+            "description": "A Business Central SaaS deploy target with all required properties",
+            "body": {
+              "name": "${1:Sandbox}",
+              "environmentType": "${2|Sandbox,Production|}",
+              "environmentName": "${3:Sandbox}",
+              "tenant": "${4:00000000-0000-0000-0000-000000000000}",
+              "clientID": "${5:00000000-0000-0000-0000-000000000000}",
+              "schemaUpdateMode": "${6|Synchronize,ForceSync|}"
+            }
+          }
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "markdownDescription": "**Required.** Display name of the deploy target (shown in pickers, the gutter and Test Explorer)."
+          },
+          "environmentType": {
+            "type": "string",
+            "examples": ["Sandbox", "Production"],
+            "markdownDescription": "**Required.** `Sandbox` or `Production`. On-premises is not supported."
+          },
+          "environmentName": {
+            "type": "string",
+            "markdownDescription": "**Required.** Name of the Business Central environment, as shown in the admin center."
+          },
+          "tenant": {
+            "type": "string",
+            "examples": ["00000000-0000-0000-0000-000000000000"],
+            "markdownDescription": "**Required.** Microsoft Entra tenant ID (or domain). Targets of the same tenant share one Microsoft account."
+          },
+          "clientID": {
+            "type": "string",
+            "examples": ["00000000-0000-0000-0000-000000000000"],
+            "markdownDescription": "**Required.** Application (client) ID (GUID) of the Entra public-client app used to sign in to this target. Note the casing: `clientID`."
+          },
+          "schemaUpdateMode": {
+            "type": "string",
+            "examples": ["Synchronize", "ForceSync"],
+            "markdownDescription": "**Required.** `Synchronize` (Automation API `Add`) or `ForceSync` (Automation API `Force Sync`). `Recreate` is not supported."
+          }
+        }
+      }
+    }
+  }
+}
