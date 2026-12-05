@@ -2,7 +2,7 @@
   "name": "bc-quick-deploy",
   "displayName": "BC Quick Deploy",
   "description": "Increment, build, synchronize translations, rebuild, and deploy Business Central apps.",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "publisher": "FireDragon91245",
   "license": "MIT",
   "homepage": "https://github.com/FireDragon91245/BC-Quick-Deploy",
