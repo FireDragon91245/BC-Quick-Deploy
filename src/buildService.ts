@@ -1,8 +1,11 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { getAlPackageFailure } from "./alCommandResult";
+import { getAlPackageFailure, isSaveFailure } from "./alCommandResult";
 import { UserCancelledError } from "./errors";
 import type { AppManifest } from "./versioning";
+
+/** Another extension or auto save may be writing an editor at the same time, so saving is retried. */
+const SAVE_RETRY_DELAYS_MS = [500, 1_000, 2_000];
 
 interface PackageFile {
   uri: vscode.Uri;
@@ -18,36 +21,50 @@ export class BuildService {
   ): Promise<vscode.Uri> {
     await this.ensureCommandAvailable();
 
-    let result: unknown;
+    for (const retryDelayMs of [...SAVE_RETRY_DELAYS_MS, undefined]) {
+      const failure = await this.runPackageCommand(cancellationToken, timeoutMs);
+      if (!failure) {
+        break;
+      }
+      if (failure.toLocaleLowerCase().includes("cancel")) {
+        throw new UserCancelledError("The AL build was cancelled.");
+      }
+      if (!isSaveFailure(failure)) {
+        throw this.toBuildError(folder, failure);
+      }
+      if (retryDelayMs === undefined) {
+        // Nothing was compiled, so existing diagnostics are unrelated to this failure.
+        throw new Error(describeSaveFailure(failure));
+      }
+      await delay(retryDelayMs);
+      if (cancellationToken.isCancellationRequested) {
+        throw new UserCancelledError("BC Quick Deploy was cancelled during the AL build.");
+      }
+    }
+
+    return this.waitForPackage(folder, manifest, cancellationToken);
+  }
+
+  /** Runs the AL build and returns its failure message, if any. */
+  private async runPackageCommand(
+    cancellationToken: vscode.CancellationToken,
+    timeoutMs: number
+  ): Promise<string | undefined> {
     try {
-      result = await waitForThenable(
-        vscode.commands.executeCommand<unknown>("al.package"),
-        cancellationToken,
-        timeoutMs,
-        `The AL build did not finish within ${Math.round(timeoutMs / 1000)} seconds.`
+      return getAlPackageFailure(
+        await waitForThenable(
+          vscode.commands.executeCommand<unknown>("al.package"),
+          cancellationToken,
+          timeoutMs,
+          `The AL build did not finish within ${Math.round(timeoutMs / 1000)} seconds.`
+        )
       );
     } catch (error) {
       if (error instanceof UserCancelledError) {
         throw error;
       }
-      throw this.toBuildError(folder, errorMessage(error));
+      return errorMessage(error) || "The AL build failed.";
     }
-
-    let failure: string | undefined;
-    try {
-      failure = getAlPackageFailure(result);
-    } catch (error) {
-      throw this.toBuildError(folder, errorMessage(error));
-    }
-    if (failure) {
-      const message = failure;
-      if (message.toLocaleLowerCase().includes("cancel")) {
-        throw new UserCancelledError("The AL build was cancelled.");
-      }
-      throw this.toBuildError(folder, message);
-    }
-
-    return this.waitForPackage(folder, manifest, cancellationToken);
   }
 
   /** Finds the already built package of the manifest's current version, if any. */
@@ -229,6 +246,13 @@ function waitForThenable<T>(
       (error: unknown) => finish(() => reject(normalizeError(error)))
     );
   });
+}
+
+function describeSaveFailure(message: string): string {
+  const unsaved = vscode.workspace.textDocuments
+    .filter((document) => document.isDirty)
+    .map((document) => vscode.workspace.asRelativePath(document.uri));
+  return unsaved.length > 0 ? `${message}: ${unsaved.join(", ")}.` : `${message}.`;
 }
 
 function normalizeFileToken(value: string): string {

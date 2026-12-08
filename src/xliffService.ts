@@ -2,9 +2,11 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import { UserCancelledError } from "./errors";
 import { waitForStableReadWriteAccess } from "./fileReadiness";
+import { waitForQuietPeriod } from "./quietPeriod";
 
 const FILE_READY_POLL_INTERVAL_MS = 50;
 const FILE_READY_STABLE_PERIOD_MS = 250;
+const EDITOR_QUIET_PERIOD_MS = 1_000;
 
 export class XliffService {
   public async synchronize(
@@ -31,10 +33,7 @@ export class XliffService {
     };
     const saved = new Promise<vscode.Uri>((resolve, reject) => {
       disposable = vscode.workspace.onDidSaveTextDocument((document) => {
-        if (
-          isWithinFolder(document.uri, folder) &&
-          [".xlf", ".xlf2"].some((extension) => document.uri.fsPath.toLocaleLowerCase().endsWith(extension))
-        ) {
+        if (isXliffFile(document.uri, folder)) {
           cleanup();
           resolve(document.uri);
         }
@@ -54,6 +53,15 @@ export class XliffService {
       }, timeoutMs);
     });
 
+    let editorActivity = false;
+    const trackActivity = (document: vscode.TextDocument): void => {
+      editorActivity ||= isXliffFile(document.uri, folder);
+    };
+    const activityListeners = vscode.Disposable.from(
+      vscode.workspace.onDidChangeTextDocument((event) => trackActivity(event.document)),
+      vscode.workspace.onDidSaveTextDocument(trackActivity)
+    );
+
     try {
       // XLIFF Sync 1.6.1 returns before its internal async work finishes, so the
       // file-save event identifies the updated file while the command promise still
@@ -62,6 +70,35 @@ export class XliffService {
         Promise.resolve(vscode.commands.executeCommand("xliffSync.synchronizeFile")),
         saved
       ]);
+
+      // Its translation checks (xliffSync.autoCheck*) then rewrite and save the file a second
+      // time. The final AL build saves all editors, which fails while that is in progress.
+      const editors = await waitForQuietPeriod({
+        timeoutMs,
+        quietPeriodMs: EDITOR_QUIET_PERIOD_MS,
+        pollIntervalMs: FILE_READY_POLL_INTERVAL_MS,
+        isBusy: () => {
+          const busy =
+            editorActivity ||
+            vscode.workspace.textDocuments.some(
+              (document) => document.isDirty && isXliffFile(document.uri, folder)
+            );
+          editorActivity = false;
+          return busy;
+        },
+        isCancelled: () => cancellationToken.isCancellationRequested
+      });
+      if (editors === "cancelled") {
+        throw new UserCancelledError(
+          "BC Quick Deploy was cancelled while waiting for XLIFF Sync to finish."
+        );
+      }
+      if (editors === "timeout") {
+        throw new Error(
+          `XLIFF Sync did not finish updating the translation files within ${Math.round(timeoutMs / 1000)} seconds.`
+        );
+      }
+
       const readiness = await waitForStableReadWriteAccess(savedUri.fsPath, {
         timeoutMs,
         stablePeriodMs: FILE_READY_STABLE_PERIOD_MS,
@@ -80,9 +117,15 @@ export class XliffService {
         );
       }
     } finally {
+      activityListeners.dispose();
       cleanup();
     }
   }
+}
+
+function isXliffFile(uri: vscode.Uri, folder: vscode.WorkspaceFolder): boolean {
+  const filePath = uri.fsPath.toLocaleLowerCase();
+  return isWithinFolder(uri, folder) && [".xlf", ".xlf2"].some((extension) => filePath.endsWith(extension));
 }
 
 function isWithinFolder(uri: vscode.Uri, folder: vscode.WorkspaceFolder): boolean {

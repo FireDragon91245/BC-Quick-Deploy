@@ -16,3 +16,8 @@ export function getAlPackageFailure(result: unknown): string | undefined {
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
+
+/** The AL extension saves all editors before compiling and gives up when a save was interrupted. */
+export function isSaveFailure(message: string): boolean {
+  return message.includes("Not all files could be saved");
+}
